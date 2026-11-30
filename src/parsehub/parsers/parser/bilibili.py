@@ -154,7 +154,7 @@ class BiliParse(BaseParser):
             video_playurl = await bili.get_video_playurl(url, cid, b3, b4)
 
         durl = video_playurl["data"]["durl"][0]
-        video_url = self.change_source(durl["backup_url"][0]) if durl.get("backup_url") else durl["url"]
+        video_url, backup_urls = self._video_urls(durl)
         content = desc.strip()
         if content == "-":
             content = ""
@@ -164,9 +164,10 @@ class BiliParse(BaseParser):
             video=VideoRef(
                 url=video_url,
                 thumb_url=data["View"]["pic"],
-                duration=duration,
                 width=dimension.get("width", 0),
                 height=dimension.get("height", 0),
+                backup_urls=backup_urls,
+                duration=duration,
             ),
         )
 
@@ -210,6 +211,16 @@ class BiliParse(BaseParser):
         if (u.hostname or "").lower() in _BILI_COM_HOSTS:
             u = u._replace(path=_LOCALE_PREFIX.sub("/", u.path, count=1))
         return u.geturl()
+
+    @classmethod
+    def _video_urls(cls, durl: dict[str, Any]) -> tuple[str, list[str]]:
+        urls = [*(durl.get("backup_url") or []), durl["url"]]
+        selected_index = next((i for i, url in enumerate(urls) if cls.change_source(url) != url), 0)
+        selected_url = urls[selected_index]
+        backup_urls = list(
+            dict.fromkeys(url for i, url in enumerate(urls) if i != selected_index and url != selected_url)
+        )
+        return cls.change_source(selected_url), backup_urls
 
     @staticmethod
     def change_source(url: str) -> str:

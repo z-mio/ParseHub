@@ -102,6 +102,34 @@ class TestBiliCdnSourceRewrite(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertEqual(BiliParse.change_source(url), url)
 
+    def test_video_urls_rewrites_primary_when_backup_is_missing(self):
+        primary = "https://cn-hbsjz-cm-02-02.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc"
+
+        video_url, backup_urls = BiliParse._video_urls({"url": primary, "backup_url": []})
+
+        self.assertEqual(urlparse(video_url).hostname, "upos-sz-upcdnbda2.bilivideo.com")
+        self.assertEqual(backup_urls, [])
+
+    def test_video_urls_uses_replaceable_backup_and_keeps_remaining_mirrors(self):
+        backup1 = "https://upos-sz-mirrorhw.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc"
+        backup2 = "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc"
+        primary = "https://x5zy69j.edge.mountaintoys.cn/upgcxcode/1/video.mp4?upsig=abc"
+
+        video_url, backup_urls = BiliParse._video_urls({"url": primary, "backup_url": [backup1, backup2]})
+
+        self.assertEqual(urlparse(video_url).hostname, "upos-sz-upcdnbda2.bilivideo.com")
+        self.assertEqual(backup_urls, [backup2, primary])
+
+    def test_video_urls_skips_unrewriteable_mcdn_backup(self):
+        mcdn = "https://xy116x207x169x46xy.mcdn.bilivideo.cn/upgcxcode/1/video.mp4?upsig=abc"
+        backup2 = "https://cn-hbsjz-cm-02-02.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc"
+        primary = "https://x5zy69j.edge.mountaintoys.cn/upgcxcode/1/video.mp4?upsig=abc"
+
+        video_url, backup_urls = BiliParse._video_urls({"url": primary, "backup_url": [mcdn, backup2]})
+
+        self.assertEqual(urlparse(video_url).hostname, "upos-sz-upcdnbda2.bilivideo.com")
+        self.assertEqual(backup_urls, [mcdn, primary])
+
 
 class TestBaseParserUrlCleaning(unittest.IsolatedAsyncioTestCase):
     async def test_get_raw_url_keeps_reserved_and_parse_only_parameters(self):
