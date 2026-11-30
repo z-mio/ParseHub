@@ -213,11 +213,20 @@ class BiliParse(BaseParser):
 
     @staticmethod
     def change_source(url: str) -> str:
-        return re.sub(
-            r"upos-.*.(bilivideo.com|mirrorakam.akamaized.net)",
-            "upos-sz-upcdnbda2.bilivideo.com",
-            url,
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").lower()
+        replaceable = (
+            (
+                host.startswith("upos-")
+                and (host.endswith(".bilivideo.com") or host.endswith(".mirrorakam.akamaized.net"))
+            )
+            or (host.startswith("cn-") and host.endswith(".bilivideo.com"))
+            or host == "edge.mountaintoys.cn"
+            or host.endswith(".edge.mountaintoys.cn")
         )
+        if not replaceable:
+            return url
+        return parsed._replace(netloc="upos-sz-upcdnbda2.bilivideo.com").geturl()
 
     @staticmethod
     def hashtag_handler(desc: str) -> str:
