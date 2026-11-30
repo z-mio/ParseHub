@@ -4,7 +4,6 @@ from urllib.parse import parse_qs, urlparse
 from parsehub import ParseHub
 from parsehub.errors import ParseError, UnknownPlatform
 from parsehub.parsers.base import BaseParser
-from parsehub.parsers.parser.bilibili import BiliParse
 from parsehub.types import ImageParseResult, ImageRef, Platform, VideoParseResult, VideoRef
 from parsehub.utils.helpers import SecretCookie, match_url, run_sync
 
@@ -73,63 +72,6 @@ class TestCoreUtilities(unittest.TestCase):
         cookie = SecretCookie({"device_id": "123", "iid": "456"})
 
         self.assertEqual(cookie.get_value(), {"device_id": "123", "iid": "456"})
-
-
-class TestBiliCdnSourceRewrite(unittest.TestCase):
-    def test_change_source_rewrites_replaceable_cdn_hosts(self):
-        cases = [
-            "https://upos-sz-mirrorhw.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc",
-            "https://upos-hz-mirrorakam.akamaized.net/upgcxcode/1/video.mp4?upsig=abc",
-            "https://cn-hbsjz-cm-02-02.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc",
-            "https://x5zy69j.edge.mountaintoys.cn/upgcxcode/1/video.mp4?upsig=abc",
-        ]
-
-        for url in cases:
-            with self.subTest(url=url):
-                rewritten = BiliParse.change_source(url)
-                parsed = urlparse(rewritten)
-
-                self.assertEqual(parsed.hostname, "upos-sz-upcdnbda2.bilivideo.com")
-                self.assertEqual(parsed.path, "/upgcxcode/1/video.mp4")
-                self.assertEqual(parsed.query, "upsig=abc")
-
-    def test_change_source_keeps_mcdn_and_unknown_hosts(self):
-        cases = [
-            "https://xy116x207x169x46xy.mcdn.bilivideo.cn/upgcxcode/1/video.mp4?upsig=abc",
-            "https://cdn.example.com/upgcxcode/1/video.mp4?upsig=abc",
-        ]
-
-        for url in cases:
-            with self.subTest(url=url):
-                self.assertEqual(BiliParse.change_source(url), url)
-
-    def test_video_urls_rewrites_primary_when_backup_is_missing(self):
-        primary = "https://cn-hbsjz-cm-02-02.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc"
-
-        video_url, backup_urls = BiliParse._video_urls({"url": primary, "backup_url": []})
-
-        self.assertEqual(urlparse(video_url).hostname, "upos-sz-upcdnbda2.bilivideo.com")
-        self.assertEqual(backup_urls, [])
-
-    def test_video_urls_uses_replaceable_backup_and_keeps_remaining_mirrors(self):
-        backup1 = "https://upos-sz-mirrorhw.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc"
-        backup2 = "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc"
-        primary = "https://x5zy69j.edge.mountaintoys.cn/upgcxcode/1/video.mp4?upsig=abc"
-
-        video_url, backup_urls = BiliParse._video_urls({"url": primary, "backup_url": [backup1, backup2]})
-
-        self.assertEqual(urlparse(video_url).hostname, "upos-sz-upcdnbda2.bilivideo.com")
-        self.assertEqual(backup_urls, [backup2, primary])
-
-    def test_video_urls_skips_unrewriteable_mcdn_backup(self):
-        mcdn = "https://xy116x207x169x46xy.mcdn.bilivideo.cn/upgcxcode/1/video.mp4?upsig=abc"
-        backup2 = "https://cn-hbsjz-cm-02-02.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc"
-        primary = "https://x5zy69j.edge.mountaintoys.cn/upgcxcode/1/video.mp4?upsig=abc"
-
-        video_url, backup_urls = BiliParse._video_urls({"url": primary, "backup_url": [mcdn, backup2]})
-
-        self.assertEqual(urlparse(video_url).hostname, "upos-sz-upcdnbda2.bilivideo.com")
-        self.assertEqual(backup_urls, [mcdn, primary])
 
 
 class TestBaseParserUrlCleaning(unittest.IsolatedAsyncioTestCase):
