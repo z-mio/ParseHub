@@ -79,6 +79,7 @@ class TestBiliCdnSourceRewrite(unittest.TestCase):
     def test_change_source_rewrites_replaceable_cdn_hosts(self):
         cases = [
             "https://upos-sz-mirrorhw.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc",
+            "https://upos-hz-mirrorakam.akamaized.net/upgcxcode/1/video.mp4?upsig=abc",
             "https://cn-hbsjz-cm-02-02.bilivideo.com/upgcxcode/1/video.mp4?upsig=abc",
             "https://x5zy69j.edge.mountaintoys.cn/upgcxcode/1/video.mp4?upsig=abc",
         ]

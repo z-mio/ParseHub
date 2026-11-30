@@ -229,7 +229,7 @@ class BiliParse(BaseParser):
         replaceable = (
             (
                 host.startswith("upos-")
-                and (host.endswith(".bilivideo.com") or host.endswith(".mirrorakam.akamaized.net"))
+                and host.endswith((".bilivideo.com", "-mirrorakam.akamaized.net", ".mirrorakam.akamaized.net"))
             )
             or (host.startswith("cn-") and host.endswith(".bilivideo.com"))
             or host == "edge.mountaintoys.cn"
