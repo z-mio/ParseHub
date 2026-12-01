@@ -214,7 +214,7 @@ class ZhihuAPI:
         }
 
     async def parse(self, raw_url: str) -> ZhihuQA | ZhihuZhuanLan | ZhihuPin:
-        if "/question" in raw_url:
+        if "/question" in raw_url or "/answer/" in raw_url:
             return await self.parse_qa(raw_url)
         if "zhuanlan." in raw_url or "/appview/p/" in raw_url:
             return await self.parse_zl(raw_url)
@@ -243,6 +243,8 @@ class ZhihuAPI:
         if aid:
             result = await self._answers(aid)
             return ZhihuQA.parse(result)
+        if qid is None:
+            raise InvalidUrlError("无法提取问答 id")
         result = await self._questions_answers(qid)
         data = result["data"]
         if data:
@@ -328,12 +330,15 @@ class ZhihuAPI:
             return self._json(r)
 
     @staticmethod
-    def _get_qa_id(raw_url: str) -> tuple[str, str | None]:
-        """返回问题和回答 id,  没有回答 id 时返回 None"""
+    def _get_qa_id(raw_url: str) -> tuple[str | None, str | None]:
+        """返回问题和回答 id,  没有对应 id 时返回 None"""
         r = re.search(r"/question/(\d+)(?:/answer/(\d+))?", raw_url)
-        if not r:
-            raise InvalidUrlError("无法提取问答 id")
-        return r.group(1), r.group(2) if r.group(2) else None
+        if r:
+            return r.group(1), r.group(2) if r.group(2) else None
+        r = re.search(r"/answer/(\d+)", raw_url)
+        if r:
+            return None, r.group(1)
+        raise InvalidUrlError("无法提取问答 id")
 
     @staticmethod
     def _get_zl_id(raw_url: str) -> str:
