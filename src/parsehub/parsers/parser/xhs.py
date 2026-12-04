@@ -35,7 +35,7 @@ class XHSParser(BaseParser):
             raise ParseError("被风控拦截")
         elif "/404" in url:
             raise ContentUnavailableError("帖子不存在")
-        valid_path = re.fullmatch(r"/(explore|discovery/item)/[A-Za-z0-9]+/?", parsed_url.path)
+        valid_path = re.search(r"/(explore|discovery/item)/[A-Za-z0-9]+(?:/|$)", parsed_url.path)
         if not valid_path:
             raise ParseError("未获取到有效的帖子链接")
         return url
