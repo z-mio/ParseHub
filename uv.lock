@@ -1066,7 +1066,7 @@ wheels = [
 
 [[package]]
 name = "parsehub"
-version = "2.4.6"
+version = "2.4.7"
 source = { virtual = "." }
 dependencies = [
     { name = "aiofiles" },
@@ -1133,7 +1133,7 @@ requires-dist = [
     { name = "tenacity", specifier = ">=9.2.1" },
     { name = "urlextract", specifier = ">=1.10.0" },
     { name = "xhshow", specifier = ">=0.2.0" },
-    { name = "yt-dlp", extras = ["default"], specifier = ">=2026.11.4.232659.dev0" },
+    { name = "yt-dlp", extras = ["default"], specifier = ">=2026.12.3.232933.dev0" },
 ]
 provides-extras = ["cli"]
 
@@ -1844,11 +1844,11 @@ wheels = [
 
 [[package]]
 name = "yt-dlp"
-version = "2026.11.20.232656.dev0"
+version = "2026.12.3.232933.dev0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/5f/92/c2b2149a908cfe2e9336ca7d5f1fa8d961a9f0e3f9998bae1f53aab26036/yt_dlp-2026.11.20.232656.dev0.tar.gz", hash = "sha256:4e2d86ad0f897d0aae8a1345ec15a1a0fa985c9e34d15abe1df9e61bf99cfe65", size = 3052059, upload-time = "2026-11-20T23:31:37.411Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4e/c5/c397762d2b718a4e0957a3671df2bb7617602dc8f018e9e589704945b34b/yt_dlp-2026.12.3.232933.dev0.tar.gz", hash = "sha256:5adca6fabec004fefa0dc4c47919414c9a46bdd325f03362856645e7e8340fcd", size = 3056403, upload-time = "2026-12-03T23:34:06.765Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a4/89/d1088aa78a91f0d52d6e6b53c2096076fb00376334813b3e2f2ee5b2937f/yt_dlp-2026.11.20.232656.dev0-py3-none-any.whl", hash = "sha256:ad1af580899c63dba2090f80de3ec5963df875bf8c9de08d6b9b71adfffb9301", size = 3188092, upload-time = "2026-11-20T23:31:34.384Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/b0/779aad680f1fad16adc218d4704c8e85495f1a56a77b8eb274623ee13019/yt_dlp-2026.12.3.232933.dev0-py3-none-any.whl", hash = "sha256:88172af7ec082f53c563b5fa2631350e61a4e7446d89e9c37f54d6c07d0af5da", size = 3189240, upload-time = "2026-12-03T23:34:04.299Z" },
 ]
 
 [package.optional-dependencies]
