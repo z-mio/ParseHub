@@ -1,5 +1,6 @@
 import re
 from typing import Union
+from urllib.parse import urlsplit
 
 from ...provider_api.xhs import MOBILE_HEADERS, PC_HEADERS, XHSAPI, XHSMedia, XHSMediaType, XHSPost, XHSPostType
 from ...types import (
@@ -21,18 +22,29 @@ from ..base.base import BaseParser, FallbackStage
 class XHSParser(BaseParser):
     __platform__ = Platform.XHS
     __supported_type__ = ["视频", "图文"]
-    __match__ = r"^(http(s)?://)?.+(xiaohongshu|xhslink).(com|cn)/.+"
+    __match__ = r"^(http(s)?://)?.+(xiaohongshu|xhslink|rednote).(com|cn)/.+"
     __redirect_keywords__ = ["xhslink"]
     __after_clean_parameters__ = ["xsec_token", "xsec_source"]
 
     async def get_raw_url(self, url: str, *, clean_all: bool = False, headers: dict | None = None) -> str:
         url = await super().get_raw_url(url, clean_all=clean_all, headers=MOBILE_HEADERS)
-        if "/login" in url:
+        if "/login" in url or "/website-login/" in url:
             raise LoginRequiredError("查看该帖子")
         elif "/404/sec" in url:
             raise ParseError("被风控拦截")
         elif "/404" in url:
             raise ContentUnavailableError("帖子不存在")
+        parsed_url = urlsplit(url)
+        host = (parsed_url.hostname or "").lower()
+        valid_host = (
+            host == "xiaohongshu.com"
+            or host.endswith(".xiaohongshu.com")
+            or host == "rednote.com"
+            or host.endswith(".rednote.com")
+        )
+        valid_path = re.fullmatch(r"/(explore|discovery/item)/[A-Za-z0-9]+/?", parsed_url.path)
+        if not (valid_host and valid_path):
+            raise ParseError("未获取到有效的帖子链接")
         return url
 
     async def _do_parse(self, raw_url: str) -> Union["VideoParseResult", "ImageParseResult", "MultimediaParseResult"]:
