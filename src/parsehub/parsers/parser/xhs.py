@@ -28,22 +28,18 @@ class XHSParser(BaseParser):
 
     async def get_raw_url(self, url: str, *, clean_all: bool = False, headers: dict | None = None) -> str:
         url = await super().get_raw_url(url, clean_all=clean_all, headers=MOBILE_HEADERS)
+        parsed_url = urlsplit(url)
+        if parsed_url.scheme == "http":
+            parsed_url = parsed_url._replace(scheme="https")
+            url = parsed_url.geturl()
         if "/login" in url or "/website-login/" in url:
             raise LoginRequiredError("查看该帖子")
         elif "/404/sec" in url:
             raise ParseError("被风控拦截")
         elif "/404" in url:
             raise ContentUnavailableError("帖子不存在")
-        parsed_url = urlsplit(url)
-        host = (parsed_url.hostname or "").lower()
-        valid_host = (
-            host == "xiaohongshu.com"
-            or host.endswith(".xiaohongshu.com")
-            or host == "rednote.com"
-            or host.endswith(".rednote.com")
-        )
         valid_path = re.fullmatch(r"/(explore|discovery/item)/[A-Za-z0-9]+/?", parsed_url.path)
-        if not (valid_host and valid_path):
+        if not valid_path:
             raise ParseError("未获取到有效的帖子链接")
         return url
 
