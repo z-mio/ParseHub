@@ -22,7 +22,7 @@ from ..base.base import BaseParser, FallbackStage
 class XHSParser(BaseParser):
     __platform__ = Platform.XHS
     __supported_type__ = ["视频", "图文"]
-    __match__ = r"^(http(s)?://)?.+(xiaohongshu|xhslink|rednote).(com|cn)/.+"
+    __match__ = r"(?i)^(https?://)?([^/]+\.)?(xiaohongshu\.com|xhslink\.(com|cn)|rednote\.com)/.+"
     __redirect_keywords__ = ["xhslink"]
     __after_clean_parameters__ = ["xsec_token", "xsec_source"]
 
