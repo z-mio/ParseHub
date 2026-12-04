@@ -166,7 +166,7 @@ class BaseParser(ABC):
         if not url.startswith("http"):
             url = f"https://{url}"
 
-        if any(x in url for x in self.__redirect_keywords__):
+        if any(x in url.lower() for x in self.__redirect_keywords__):
             async with httpx.AsyncClient(proxy=self.proxy, timeout=30) as client:
                 try:
                     r = await client.get(
