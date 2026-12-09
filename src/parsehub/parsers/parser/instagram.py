@@ -21,7 +21,7 @@ from ...types import (
     VideoParseResult,
     VideoRef,
 )
-from ...utils.helpers import SecretCookie
+from ...utils.helpers import UA, SecretCookie
 from ..base.base import BaseParser, FallbackStage
 from ..base.ytdlp import YtParser, YtVideoParseResult
 
@@ -31,6 +31,18 @@ class InstagramParser(BaseParser):
     __supported_type__ = ["视频", "图文"]
     __match__ = r"^(http(s)?://)(www\.|)instagram\.com/(p|reel|reels|share|.*/p|.*/reel)/.*"
     __redirect_keywords__ = ["share"]
+
+    async def get_raw_url(self, url: str, *, clean_all: bool = False, headers: dict | None = None) -> str:
+        return await super().get_raw_url(
+            url,
+            clean_all=clean_all,
+            headers={
+                "User-Agent": UA,
+                "Sec-Fetch-Dest": "empty",
+                "Sec-Fetch-Mode": "navigate",
+                "Sec-Fetch-Site": "same-origin",
+            },
+        )
 
     async def _do_parse(self, raw_url: str) -> VideoParseResult | ImageParseResult | MultimediaParseResult:
         shortcode = self.get_short_code(raw_url)
