@@ -106,14 +106,19 @@ class Twitter:
             ta = ArticleRenderer(article["article_results"]["result"]).render()
             return TwitterTweet(tweet_id=tweet_id, article=ta)
 
+        legacy_entities = legacy.get("entities", {})
         if note_tweet := result.get("note_tweet"):
-            full_text = note_tweet.get("note_tweet_results", {}).get("result", {}).get("text", None)
+            note_result = note_tweet.get("note_tweet_results", {}).get("result", {})
+            full_text = note_result.get("text", None)
+            entities = note_result.get("entity_set", {})
             if not full_text:
                 full_text = legacy.get("full_text", "")
+                entities = legacy_entities
         else:
             full_text = legacy.get("full_text", "")
+            entities = legacy_entities
 
-        media = legacy["entities"].get("media", [])
+        media = legacy_entities.get("media", [])
         media_list: list[TwitterVideo | TwitterPhoto | TwitterAni] = []
         for i in media:
             original_info = i.get("original_info", {})
@@ -152,7 +157,22 @@ class Twitter:
                         )
                     )
 
-        return TwitterTweet(tweet_id=tweet_id, full_text=full_text, media=media_list or None)
+        return TwitterTweet(
+            tweet_id=tweet_id,
+            full_text=Twitter.process_text(full_text, entities=entities, media_entities=media),
+            media=media_list or None,
+        )
+
+    @staticmethod
+    def process_text(text: str, entities: dict | None = None, media_entities: list[dict] | None = None) -> str:
+        processed = text or ""
+        for media in media_entities or []:
+            if url := media.get("url"):
+                processed = processed.replace(url, "")
+        for url_entity in (entities or {}).get("urls", []):
+            if (url := url_entity.get("url")) and (expanded_url := url_entity.get("expanded_url")):
+                processed = processed.replace(url, expanded_url)
+        return processed.strip()
 
     @staticmethod
     def _build_img_url(url: str, size: Literal["orig", "large", "medium", "small", "thumb"]):
@@ -187,7 +207,7 @@ class TwitterTweet:
         article: TwitterArticle | None = None,
     ):
         self.tweet_id = tweet_id
-        self.full_text = re.sub(r"https://t\.co/[^\s,]+$", "", full_text or "") if media else full_text
+        self.full_text = full_text or ""
         self.media = media
         self.article = article
 
