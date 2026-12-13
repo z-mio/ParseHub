@@ -23,7 +23,7 @@ from ..base.base import BaseParser
 class TwitterParser(BaseParser):
     __platform__ = Platform.TWITTER
     __supported_type__ = ["视频", "图文"]
-    __match__ = r"^(http(s)?://)?.+(twitter|fixupx|x).com/.*/status/\d+"
+    __match__ = r"^(http(s)?://)?.+(twitter|fixupx|x).com/.*/(status|article)/\d+"
 
     async def _do_parse(self, raw_url: str) -> MultimediaParseResult | RichTextParseResult:
         tweet = await self._parse(raw_url)
@@ -39,23 +39,24 @@ class TwitterParser(BaseParser):
     @staticmethod
     async def media_parse(tweet: TwitterTweet) -> MultimediaParseResult | RichTextParseResult:
         media: list[AnyMediaRef] = []
-        if tweet.media:
-            for m in tweet.media:
-                match m:
-                    case TwitterPhoto():
-                        path: AnyMediaRef = ImageRef(url=m.url, height=m.height, width=m.width, thumb_url=m.thumb_url)
-                    case TwitterVideo():
-                        path = VideoRef(
-                            url=m.url,
-                            height=m.height,
-                            width=m.width,
-                            duration=int(m.duration_millis / 1000),
-                            thumb_url=m.thumb_url,
-                        )
-                    case TwitterAni():
-                        path = AniRef(url=m.url, ext="mp4", height=m.height, width=m.width, thumb_url=m.thumb_url)
-                media.append(path)
-        if article := tweet.article:
+        article = tweet.article
+        media_items = article.media if article else tweet.media
+        for m in media_items or []:
+            match m:
+                case TwitterPhoto():
+                    path: AnyMediaRef = ImageRef(url=m.url, height=m.height, width=m.width, thumb_url=m.thumb_url)
+                case TwitterVideo():
+                    path = VideoRef(
+                        url=m.url,
+                        height=m.height,
+                        width=m.width,
+                        duration=int(m.duration_millis / 1000),
+                        thumb_url=m.thumb_url,
+                    )
+                case TwitterAni():
+                    path = AniRef(url=m.url, ext="mp4", height=m.height, width=m.width, thumb_url=m.thumb_url)
+            media.append(path)
+        if article:
             return RichTextParseResult(markdown_content=article.content, title=article.title, media=media)
         return MultimediaParseResult(content=tweet.full_text, media=media)
 
