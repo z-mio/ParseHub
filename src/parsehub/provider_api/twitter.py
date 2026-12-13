@@ -1,7 +1,6 @@
 # mypy: disable-error-code=no-untyped-def
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -67,8 +66,9 @@ class Twitter:
             tweet_id = content_id
             if urlparse(url).path.startswith("/i/article/"):
                 tweet_id = await self._resolve_article_tweet_id(client, content_id)
-            params["variables"] = json.dumps(
-                {"tweetId": tweet_id, "withCommunity": False, "includePromotedContent": False, "withVoice": False}
+            params["variables"] = (
+                f'{{"tweetId":"{tweet_id}","withComm'
+                f'unity":false,"includePromotedContent":false,"withVoice":false}}'
             )
             response = await client.get(
                 "https://api.twitter.com/graphql/kPLTRmMnzbPTv70___D06w/TweetResultByRestId",
@@ -81,7 +81,7 @@ class Twitter:
     async def _resolve_article_tweet_id(client: httpx.AsyncClient, article_id: str) -> str:
         response = await client.get(
             "https://api.twitter.com/graphql/zrSRXJmE1vj37AUmkh2oGg/ArticleRedirectScreenQuery",
-            params={"variables": json.dumps({"articleEntityId": article_id})},
+            params={"variables": f'{{"articleEntityId":"{article_id}"}}'},
         )
         response.raise_for_status()
         data = response.json()
@@ -203,7 +203,7 @@ class Twitter:
 
     @staticmethod
     def get_id_by_url(url: str) -> str:
-        match = re.search(r"/(?:status|article)/(\d+)(?=/|$)", urlparse(url).path)
+        match = re.search(r"(?:status|article)/(\d+)", url)
         if not match:
             raise InvalidUrlError(url)
         return match[1]
