@@ -1,15 +1,17 @@
 # mypy: disable-error-code=no-untyped-def
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal, NamedTuple
+from urllib.parse import urlparse
 
 import httpx
 from loguru import logger
 
-from ..types import ContentUnavailableError, InvalidUrlError
+from ..types import ContentUnavailableError, InvalidUrlError, ParseError
 from ..utils.helpers import UA
 
 
@@ -23,7 +25,7 @@ class Twitter:
         self.cookie = cookie
 
     async def fetch_tweet(self, url: str) -> TwitterTweet:
-        tweet_id = self.get_id_by_url(url)
+        content_id = self.get_id_by_url(url)
         headers = {
             "accept-language": "zh-CN,zh;q=0.9",
             "authorization": self.authorization,
@@ -39,8 +41,6 @@ class Twitter:
             cookie = self.cookie
 
         params = {
-            "variables": f'{{"tweetId":"{tweet_id}","withComm'
-            f'unity":false,"includePromotedContent":false,"withVoice":false}}',
             "features": '{"creator_subscriptions_tweet_preview_api_enabled":true,'
             '"communities_web_enable_tweet_community_results_fetch":true,'
             '"c9s_tweet_anatomy_moderator_badge_enabled":true,"tweetypie_unmention_optimization_enabled":true,'
@@ -63,15 +63,37 @@ class Twitter:
             "fieldToggles": '{"withArticleRichContentState":true,"withArticlePlainText":false}',
         }
 
-        async with httpx.AsyncClient(proxy=self.proxy) as client:
+        async with httpx.AsyncClient(proxy=self.proxy, headers=headers, cookies=cookie) as client:
+            tweet_id = content_id
+            if urlparse(url).path.startswith("/i/article/"):
+                tweet_id = await self._resolve_article_tweet_id(client, content_id)
+            params["variables"] = json.dumps(
+                {"tweetId": tweet_id, "withCommunity": False, "includePromotedContent": False, "withVoice": False}
+            )
             response = await client.get(
                 "https://api.twitter.com/graphql/kPLTRmMnzbPTv70___D06w/TweetResultByRestId",
                 params=params,
-                headers=headers,
-                cookies=cookie,
             )
         response.raise_for_status()
         return self.parse(response.json())
+
+    @staticmethod
+    async def _resolve_article_tweet_id(client: httpx.AsyncClient, article_id: str) -> str:
+        response = await client.get(
+            "https://api.twitter.com/graphql/zrSRXJmE1vj37AUmkh2oGg/ArticleRedirectScreenQuery",
+            params={"variables": json.dumps({"articleEntityId": article_id})},
+        )
+        response.raise_for_status()
+        data = response.json()
+        if errors := data.get("errors"):
+            raise ParseError(errors[0]["message"])
+        try:
+            tweet_id = data["data"]["article_result_by_rest_id"]["result"]["metadata"]["tweet_results"]["rest_id"]
+        except (KeyError, TypeError) as e:
+            raise ParseError("ArticleRedirectScreenQuery 未返回推文 ID") from e
+        if not isinstance(tweet_id, str) or not tweet_id:
+            raise ParseError("ArticleRedirectScreenQuery 未返回推文 ID")
+        return tweet_id
 
     def parse(self, result: dict) -> TwitterTweet:
         if e := result.get("errors"):
@@ -181,7 +203,7 @@ class Twitter:
 
     @staticmethod
     def get_id_by_url(url: str) -> str:
-        match = re.search(r"status/(\d+)", url)
+        match = re.search(r"/(?:status|article)/(\d+)(?=/|$)", urlparse(url).path)
         if not match:
             raise InvalidUrlError(url)
         return match[1]
