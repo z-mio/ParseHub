@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Literal, NamedTuple
 from urllib.parse import urlparse
 
-import httpx
+from curl_cffi import requests
 from loguru import logger
 
 from ..types import ContentUnavailableError, InvalidUrlError, ParseError
@@ -62,7 +62,9 @@ class Twitter:
             "fieldToggles": '{"withArticleRichContentState":true,"withArticlePlainText":false}',
         }
 
-        async with httpx.AsyncClient(proxy=self.proxy, headers=headers, cookies=cookie) as client:
+        async with requests.AsyncSession(
+            impersonate="chrome", proxy=self.proxy, headers=headers, cookies=cookie
+        ) as client:
             tweet_id = content_id
             if urlparse(url).path.startswith("/i/article/"):
                 tweet_id = await self._resolve_article_tweet_id(client, content_id)
@@ -78,7 +80,7 @@ class Twitter:
         return self.parse(response.json())
 
     @staticmethod
-    async def _resolve_article_tweet_id(client: httpx.AsyncClient, article_id: str) -> str:
+    async def _resolve_article_tweet_id(client: requests.AsyncSession, article_id: str) -> str:
         response = await client.get(
             "https://api.twitter.com/graphql/zrSRXJmE1vj37AUmkh2oGg/ArticleRedirectScreenQuery",
             params={"variables": f'{{"articleEntityId":"{article_id}"}}'},
