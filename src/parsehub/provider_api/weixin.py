@@ -29,9 +29,6 @@ _BREAK_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 _IMG_SRC_RE = re.compile(r"<img[^>]*?\bdata-src\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
 #: 页面数据用 '0' * 1 这类写法做隐式类型转换, 不是合法的 JSON5 值
 _IMPLICIT_INT_RE = re.compile(r"('[^'\n]*'|\"[^\"\n]*\")\s*\*\s*1(?![.\d])")
-#: 对象以 "};" 结束后还跟着 try/catch 与 IIFE 收尾
-_OBJECT_END_RE = re.compile(r"}\s*;.*$", re.DOTALL)
-
 _PAYLOAD_NAME = "cgiDataNew"
 
 
@@ -48,7 +45,7 @@ def _load_payload(html: str) -> dict[str, Any]:
     text = scripts[0].split(_PAYLOAD_NAME, 1)[1]
     text = _IMPLICIT_INT_RE.sub(r"\1", text)
     text = text[text.index("{") :]
-    return cast(dict[str, Any], json5.loads(_OBJECT_END_RE.sub("}", text, count=1)))
+    return cast(dict[str, Any], json5.loads(text, consume_trailing=False))
 
 
 def _to_text(source: Any) -> str:
