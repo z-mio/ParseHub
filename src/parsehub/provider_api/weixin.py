@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import httpx
 import json5
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
 from markdownify import MarkdownConverter
 
 from ..errors import ContentUnavailableError, UnsupportedError
@@ -30,7 +30,7 @@ _IMG_SRC_RE = re.compile(r"<img[^>]*?\bdata-src\s*=\s*[\"']([^\"']+)[\"']", re.I
 #: 页面数据用 '0' * 1 这类写法做隐式类型转换, 不是合法的 JSON5 值
 _IMPLICIT_INT_RE = re.compile(r"('[^'\n]*'|\"[^\"\n]*\")\s*\*\s*1(?![.\d])")
 _PAYLOAD_NAME = "cgiDataNew"
-_BACKGROUND_RE = re.compile(r"background(?:-color)?\s*:", re.IGNORECASE)
+_BACKGROUND_VALUE_RE = re.compile(r"background(?:-color)?\s*:\s*([^;]+)", re.IGNORECASE)
 _MONOSPACE_FONT_RE = re.compile(r"font-family\s*:[^;]*(?:consolas|courier|monaco|menlo|mono)", re.IGNORECASE)
 
 
@@ -38,57 +38,83 @@ def _has_monospace_font(el: Tag) -> bool:
     return any(_MONOSPACE_FONT_RE.search(str(node.get("style", "") or "")) for node in [el, *el.find_all(True)])
 
 
+def _monospace_coverage(el: Tag) -> float:
+    if _MONOSPACE_FONT_RE.search(str(el.get("style", "") or "")):
+        return 1.0
+    total = len(el.get_text().strip())
+    if not total:
+        return 0.0
+    monospace = sum(
+        len(node.get_text().strip())
+        for node in el.find_all(True)
+        if _MONOSPACE_FONT_RE.search(str(node.get("style", "") or ""))
+    )
+    return min(1.0, monospace / total)
+
+
+def _has_nonwhite_background(el: Tag) -> bool:
+    match = _BACKGROUND_VALUE_RE.search(str(el.get("style", "") or ""))
+    if not match:
+        return False
+    value = match.group(1).strip().lower()
+    if value in {"transparent", "white", "#fff", "#ffffff"}:
+        return False
+    rgb = re.match(r"rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)", value)
+    return not (rgb and all(int(channel) > 248 for channel in rgb.groups()))
+
+
 def _is_visual_code_paragraph(el: Tag) -> bool:
     """识别微信正文里用灰底段落 + 等宽字体模拟的代码块行."""
-    return bool(
+    return el.name == "p" and _has_nonwhite_background(el) and _monospace_coverage(el) >= 0.8
+
+
+def _is_visual_code_blank(el: Tag) -> bool:
+    return (
         el.name == "p"
-        and _BACKGROUND_RE.search(str(el.get("style", "") or ""))
+        and not el.get_text().strip()
+        and _has_nonwhite_background(el)
         and _has_monospace_font(el)
     )
 
 
-def _next_tag_sibling(el: Tag) -> Tag | None:
-    for sibling in el.next_siblings:
-        if isinstance(sibling, NavigableString) and not sibling.strip():
+def _normalize_pre_blocks(soup: BeautifulSoup) -> None:
+    """还原编辑器藏在 ``pre`` 结构里的原始代码行."""
+    for pre in soup.find_all("pre"):
+        raw_code = pre.select_one("code[data-raw-code]")
+        if raw_code and raw_code.get("data-raw-code"):
+            pre.clear()
+            pre.string = str(raw_code["data-raw-code"])
             continue
-        return sibling if isinstance(sibling, Tag) else None
-    return None
+
+        code_lines = pre.find_all("code", recursive=False)
+        if len(code_lines) > 1:
+            pre.clear()
+            pre.string = "\n".join(line.get_text().replace("\xa0", " ").rstrip() for line in code_lines)
 
 
-def _previous_tag_sibling(el: Tag) -> Tag | None:
-    for sibling in el.previous_siblings:
-        if isinstance(sibling, NavigableString) and not sibling.strip():
-            continue
-        return sibling if isinstance(sibling, Tag) else None
-    return None
-
-
-def _normalize_visual_code_blocks(source: str) -> str:
-    """把微信编辑器用普通段落模拟的代码块还原为 ``pre``.
-
-    部分公众号文章不使用 ``pre/code``, 而是一行一个带灰底和等宽字体的 ``p``.
-    直接交给 markdownify 会丢失样式并把 ``#`` 开头的代码行误识别成标题.
-    """
-    soup = BeautifulSoup(source, "html.parser")
-
+def _normalize_visual_code_blocks(soup: BeautifulSoup) -> None:
+    """把微信编辑器用普通段落模拟的代码块还原为 ``pre``."""
     for paragraph in list(soup.find_all("p")):
         if paragraph.parent is None or not _is_visual_code_paragraph(paragraph):
             continue
-        previous = _previous_tag_sibling(paragraph)
-        if previous is not None and _is_visual_code_paragraph(previous):
-            continue
-
         group = [paragraph]
-        while (following := _next_tag_sibling(group[-1])) is not None and _is_visual_code_paragraph(following):
+        while (following := group[-1].find_next_sibling()) is not None and (
+            _is_visual_code_paragraph(following) or _is_visual_code_blank(following)
+        ):
             group.append(following)
 
-        lines = [line.get_text().replace("\xa0", " ").rstrip() for line in group]
         pre = soup.new_tag("pre")
-        pre.string = "\n".join(lines)
+        pre.string = "\n".join(line.get_text().replace("\xa0", " ").rstrip() for line in group).rstrip()
         group[0].insert_before(pre)
         for line in group:
             line.extract()
 
+
+def _normalize_wechat_html(source: str) -> str:
+    """把微信编辑器生成的非标准正文 HTML 归一化后再交给 markdownify."""
+    soup = BeautifulSoup(source, "html.parser")
+    _normalize_pre_blocks(soup)
+    _normalize_visual_code_blocks(soup)
     return str(soup)
 
 
@@ -129,6 +155,20 @@ def _collect_photos(data: dict[str, Any]) -> list[str]:
 
 class WXConverter(MarkdownConverter):
     """把正文 HTML 转为 markdown, 图片地址取自 ``data-src``."""
+
+    def convert_br(self, el: Any, text: Any, parent_tags: Any) -> str:
+        if "pre" in parent_tags:
+            return "\n"
+        return cast(str, super().convert_br(el, text, parent_tags))  # type: ignore[misc]
+
+    def convert_pre(self, el: Any, text: Any, parent_tags: Any) -> str:
+        return cast(str, super().convert_pre(el, text.replace("\xa0", " "), parent_tags))  # type: ignore[misc]
+
+    def convert_td(self, el: Any, text: Any, parent_tags: Any) -> str:
+        return cast(str, super().convert_td(el, text.replace("|", r"\|"), parent_tags))  # type: ignore[misc]
+
+    def convert_th(self, el: Any, text: Any, parent_tags: Any) -> str:
+        return cast(str, super().convert_th(el, text.replace("|", r"\|"), parent_tags))  # type: ignore[misc]
 
     def convert_img(self, el: Any, text: Any, parent_tags: Any) -> str:
         alt = el.attrs.get("alt", None) or ""
@@ -183,7 +223,7 @@ class WX:
                 return cls(
                     item_show_type=item_show_type,
                     title=data.get("title") or "",
-                    markdown_content=WXConverter(heading_style="ATX").convert(_normalize_visual_code_blocks(source)),
+                    markdown_content=WXConverter(heading_style="ATX").convert(_normalize_wechat_html(source)),
                     imgs=_IMG_SRC_RE.findall(source),
                     text_content=_to_text(source),
                     photos=[],
