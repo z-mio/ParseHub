@@ -23,7 +23,7 @@ class XHSParser(BaseParser):
     __platform__ = Platform.XHS
     __supported_type__ = ["视频", "图文"]
     __match__ = r"^(http(s)?://)?.+(xiaohongshu|xhslink|rednote).(com|cn)/.+"
-    __redirect_keywords__ = ["xhslink"]
+    __redirect_keywords__ = ["xhslink", "r.rednote.com"]
     __after_clean_parameters__ = ["xsec_token", "xsec_source"]
 
     async def get_raw_url(self, url: str, *, clean_all: bool = False, headers: dict | None = None) -> str:
