@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, Self, Union
+from typing import Any, Self, Union, cast
 
 from ... import ProgressCallback
 from ...provider_api.tiktok import TikTokWebCrawler
@@ -195,7 +195,7 @@ def parse_video_info(video_data: dict) -> dict:
     if not candidates:
         raise ContentUnavailableError("未获取到无水印视频下载地址")
 
-    return max(candidates, key=lambda x: x["quality"])
+    return max(candidates, key=lambda x: cast(tuple[int, int, int], x["quality"]))
 
 
 class TikTokMediaType(Enum):

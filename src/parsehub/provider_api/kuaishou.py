@@ -582,7 +582,7 @@ class KuaishouParser:
             if self.page_type not in ("ATLAS", "VIDEO"):
                 return []
             atlas_variants = self._get_atlas_variants()
-            preferred_atlas = next(
+            preferred_atlas: dict[str, Any] = next(
                 (atlas for atlas in atlas_variants if self._atlas_is_webp(atlas)),
                 atlas_variants[0] if atlas_variants else {},
             )

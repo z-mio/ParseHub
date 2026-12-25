@@ -267,12 +267,12 @@ class XBogus:
             ct >> 8 & 255,
             ct & 255,
         ]
-        xor_result = new_array[0]
+        xor_result = int(new_array[0])
         for i in range(1, len(new_array)):
             b = new_array[i]
             if isinstance(b, float):
                 b = int(b)
-            xor_result ^= b
+            xor_result ^= int(b)
         new_array.append(xor_result)
         array3, array4 = [], []
         idx = 0
